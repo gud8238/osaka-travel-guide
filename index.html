@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>오사카 여행 정리 · 맛집 · 숙소 · 즐길거리</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B5FFF'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='22' fill='white'%3EOSK%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- 1. 좌측 심플 내비 레일 (PC) -->
+    <aside class="nav-rail" aria-label="주 메뉴">
+      <button class="brand-logo" onclick="App.navigate('explore', 'food')" title="오사카 여행">OSK</button>
+      <div class="rail-group">
+        <button class="rail-item active" data-nav="explore-food" onclick="App.navigate('explore', 'food')">
+          <span class="ico">🍜</span><span>맛집</span>
+        </button>
+        <button class="rail-item" data-nav="explore-stay" onclick="App.navigate('explore', 'stay')">
+          <span class="ico">🏨</span><span>숙소</span>
+        </button>
+        <button class="rail-item" data-nav="explore-activity" onclick="App.navigate('explore', 'activity')">
+          <span class="ico">🎡</span><span>즐길거리</span>
+        </button>
+      </div>
+      <div class="rail-divider"></div>
+      <div class="rail-group">
+        <button class="rail-item" data-nav="map" onclick="App.navigate('map')">
+          <span class="ico">🗺️</span><span>지도</span>
+        </button>
+        <button class="rail-item" data-nav="planner" onclick="App.navigate('planner')">
+          <span class="ico">📅</span><span>여행플랜</span>
+          <em class="rail-badge" id="railPlanCount">0</em>
+        </button>
+        <button class="rail-item" data-nav="guides" onclick="App.navigate('guides')">
+          <span class="ico">💡</span><span>꿀팁</span>
+        </button>
+        <button class="rail-item" data-nav="videos" onclick="App.navigate('videos')">
+          <span class="ico">🎬</span><span>영상</span>
+        </button>
+      </div>
+      <div class="rail-spacer"></div>
+      <div class="rail-group">
+        <button class="rail-item" onclick="App.openSettingsModal()" title="Google 지도 API 키 설정">
+          <span class="ico">⚙️</span><span>설정</span>
+        </button>
+        <button class="rail-item" id="themeToggleBtn" onclick="App.toggleTheme()" title="다크모드">
+          <span class="ico" id="themeIcon">🌙</span><span id="themeText">다크</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. 중앙 메인 영역 -->
+    <main class="main-stage" id="mainStage">
+      <!-- 모바일 상단 바 -->
+      <header class="mobile-header">
+        <strong class="mob-title" onclick="App.navigate('explore', 'food')">오사카 여행</strong>
+        <div class="mob-actions">
+          <button class="icon-btn" onclick="App.openSettingsModal()" title="설정">⚙️</button>
+          <button class="icon-btn" onclick="App.toggleTheme()" title="다크모드">🌙</button>
+        </div>
+      </header>
+
+      <!-- PAGE 1: 깔끔한 목록 (1. 맛집 / 2. 숙소 / 3. 즐길거리) -->
+      <section class="page-view active" id="page-explore">
+        <!-- 최상단 3대 카테고리 탭 -->
+        <div class="top-cat-bar">
+          <div class="cat-tabs">
+            <button class="cat-tab active" data-cat="food" onclick="App.setCategory('food')">
+              1. 맛집 <span id="cntFood">0</span>
+            </button>
+            <button class="cat-tab" data-cat="stay" onclick="App.setCategory('stay')">
+              2. 숙소 <span id="cntStay">0</span>
+            </button>
+            <button class="cat-tab" data-cat="activity" onclick="App.setCategory('activity')">
+              3. 즐길거리 <span id="cntAct">0</span>
+            </button>
+          </div>
+          <div class="top-bar-right">
+            <button class="ghost-btn" id="dockToggleBtn" onclick="App.toggleDock()">플랜 접기</button>
+          </div>
+        </div>
+
+        <!-- 간결한 검색 + 요리/유형 1줄 바 -->
+        <div class="clean-toolbar">
+          <div class="search-box">
+            <input type="search" id="searchInput" placeholder="이름, 지역, 요리(라멘·스시·오코노미야끼), 메뉴 검색">
+            <button class="clear-btn" id="clearSearchBtn" onclick="App.clearSearch()" style="display:none;">✕</button>
+          </div>
+          <select id="typeFilter" class="clean-select" aria-label="요리·유형">
+            <option value="">요리 · 유형 전체</option>
+          </select>
+          <label class="star-toggle">
+            <input type="checkbox" id="starOnlyCheck" onchange="App.toggleStarOnly(this.checked)">
+            <span>★ 강추만</span>
+          </label>
+        </div>
+
+        <!-- 지역 필터 1줄 -->
+        <div class="area-bar" id="areaChips"></div>
+
+        <!-- 지역별 깔끔한 1줄 목록: 이름(요리) : 추천메뉴 -->
+        <div class="clean-list-wrap" id="exploreList"></div>
+      </section>
+
+      <!-- PAGE 2: 전체 지도 (하이브리드 구글지도) -->
+      <section class="page-view" id="page-map">
+        <div class="subpage-bar">
+          <h2>지도로 보기</h2>
+          <div class="subpage-controls">
+            <button class="mchip active" data-mcat="all" onclick="MapEngine.setCategory('all', this)">전체</button>
+            <button class="mchip" data-mcat="food" onclick="MapEngine.setCategory('food', this)"><i class="mdot food"></i>맛집</button>
+            <button class="mchip" data-mcat="stay" onclick="MapEngine.setCategory('stay', this)"><i class="mdot stay"></i>숙소</button>
+            <button class="mchip" data-mcat="activity" onclick="MapEngine.setCategory('activity', this)"><i class="mdot act"></i>즐길거리</button>
+            <button class="mchip" data-mcat="planned" onclick="MapEngine.setCategory('planned', this)">일정 담은 곳</button>
+            <select id="mapAreaJump" class="clean-select" onchange="MapEngine.jumpArea(this.value)">
+              <option value="">지역 이동...</option>
+              <option value="34.6685,135.5025,15">난바 · 도톤보리</option>
+              <option value="34.6730,135.5008,15">신사이바시</option>
+              <option value="34.7030,135.4975,15">우메다 · 나카자키초</option>
+              <option value="34.6860,135.5050,15">혼마치 · 기타하마</option>
+              <option value="34.6865,135.5240,15">오사카성</option>
+              <option value="34.6515,135.5085,15">신세카이 · 텐노지</option>
+              <option value="34.6620,135.4315,14">USJ · 덴포잔</option>
+              <option value="35.0037,135.7785,13">교토</option>
+              <option value="34.6838,135.8330,14">나라</option>
+              <option value="34.6915,135.1920,14">고베</option>
+            </select>
+            <button class="ghost-btn" onclick="App.openSettingsModal()"><span id="mapEngineBadge">Google 지도</span></button>
+          </div>
+        </div>
+        <div class="map-full-wrap">
+          <div id="mainMapCanvas" class="map-canvas"></div>
+          <div id="mainGoogleMapCanvas" class="map-canvas" style="display:none;"></div>
+          <div class="map-bottom-sheet" id="mapSelectedCard" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: 일일 여행플랜 페이지 -->
+      <section class="page-view" id="page-planner">
+        <div class="subpage-bar">
+          <div class="plan-title-wrap">
+            <input type="text" id="tripTitleInput" class="trip-title-input" value="나의 오사카 여행" onchange="Planner.updateMeta()">
+            <div class="plan-meta-inline">
+              <label>출발 <input type="date" id="tripStartDate" onchange="Planner.updateMeta()"></label>
+              <label>환율(100엔) <input type="number" id="tripRateInput" value="828" min="500" max="1500" onchange="Planner.updateMeta()">원</label>
+            </div>
+          </div>
+          <div class="subpage-controls">
+            <button class="ghost-btn" onclick="Planner.openPresetModal()">추천 코스</button>
+            <button class="ghost-btn" onclick="Planner.copyAsText()">텍스트 복사</button>
+            <button class="ghost-btn" onclick="Planner.exportJSON()">저장</button>
+            <label class="ghost-btn">불러오기<input type="file" accept=".json" onchange="Planner.importJSON(event)" hidden></label>
+            <button class="btn primary sm" onclick="window.print()">인쇄</button>
+          </div>
+        </div>
+
+        <div class="planner-days-bar">
+          <div class="planner-day-tabs" id="plannerDayTabs"></div>
+          <button class="ghost-btn" onclick="Planner.addDay()">+ Day 추가</button>
+        </div>
+
+        <div class="planner-workspace">
+          <div class="planner-left">
+            <div class="day-head-row">
+              <input type="text" id="dayTitleInput" class="day-title-input" placeholder="Day 제목 입력" onchange="Planner.updateDayTitle(this.value)">
+              <button class="ghost-btn danger" onclick="Planner.deleteCurrentDay()">삭제</button>
+            </div>
+
+            <form class="custom-item-form" onsubmit="Planner.addCustomItem(event)">
+              <input type="time" id="customTime" value="12:00">
+              <input type="text" id="customName" placeholder="직접 일정 추가 (예: 공항 도착, 호텔 체크인)" required>
+              <input type="number" id="customYen" placeholder="엔(¥)" min="0" step="100">
+              <button type="submit" class="btn primary sm">추가</button>
+            </form>
+
+            <div class="planner-timeline" id="plannerTimeline"></div>
+          </div>
+
+          <div class="planner-right">
+            <div class="panel-box">
+              <div class="panel-box-head">
+                <div>
+                  <strong id="routeCardTitle">동선 지도</strong>
+                  <small id="routeDistText"></small>
+                </div>
+                <a class="btn sm gmap-btn" id="plannerGmapRouteBtn" href="#" target="_blank" rel="noopener">Google 길찾기 ↗</a>
+              </div>
+              <div id="plannerRouteMap" class="planner-route-map"></div>
+              <div id="plannerGoogleRouteMap" class="planner-route-map" style="display:none;"></div>
+            </div>
+            <div class="panel-box" id="plannerBudgetCard"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 4: 핵심 꿀팁 (면세·교통·주유패스·경비) -->
+      <section class="page-view" id="page-guides">
+        <div class="subpage-bar">
+          <h2>여행 꿀팁 · 교통 · 패스 · 경비</h2>
+        </div>
+        <div id="guidesContainer" class="guides-stack"></div>
+      </section>
+
+      <!-- PAGE 5: 출처 유튜브 영상 목록 -->
+      <section class="page-view" id="page-videos">
+        <div class="subpage-bar">
+          <h2>분석한 유튜브 영상 (<span id="videosTotalBadge">12</span>편)</h2>
+        </div>
+        <div id="videosGrid" class="videos-list"></div>
+      </section>
+    </main>
+
+    <!-- 3. 우측 심플 여행플랜 사이드바 (PC) -->
+    <aside class="planner-dock" id="plannerDock" aria-label="내 여행플랜">
+      <div class="dock-head">
+        <div class="dock-title-row">
+          <h2>내 여행플랜</h2>
+          <button class="ghost-btn sm" onclick="App.navigate('planner')">크게 보기</button>
+        </div>
+        <div class="dock-day-tabs" id="dockDayTabs"></div>
+      </div>
+      <div class="dock-list" id="dockList"></div>
+      <div class="dock-foot">
+        <div class="dock-budget">
+          <span id="dockDayLabel">Day 1 합계</span>
+          <strong id="dockBudgetVal">¥0</strong>
+        </div>
+        <a class="btn sm gmap-btn full" id="dockGmapBtn" href="#" target="_blank" rel="noopener">Google 지도 오늘 동선 ↗</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 모바일 하단 5탭 -->
+  <nav class="mobile-tabbar" aria-label="모바일 메뉴">
+    <button class="mtab active" data-mnav="explore" onclick="App.navigate('explore', 'food')"><span>🍜</span><em>목록</em></button>
+    <button class="mtab" data-mnav="map" onclick="App.navigate('map')"><span>🗺️</span><em>지도</em></button>
+    <button class="mtab" data-mnav="planner" onclick="App.navigate('planner')"><span>📅</span><em>플랜 <b id="mobPlanCount">0</b></em></button>
+    <button class="mtab" data-mnav="guides" onclick="App.navigate('guides')"><span>💡</span><em>꿀팁</em></button>
+    <button class="mtab" data-mnav="videos" onclick="App.navigate('videos')"><span>🎬</span><em>영상</em></button>
+  </nav>
+
+  <!-- 항목 클릭 시 상세 팝업 (상세 정보 + Google 지도 미리보기 + 일정 담기) -->
+  <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) App.closeDetailModal()">
+    <div class="modal-dialog detail-dialog" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div id="detailHeadTitle"></div>
+        <button class="modal-close" onclick="App.closeDetailModal()">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- 추천 코스 프리셋 모달 -->
+  <div class="modal-backdrop" id="presetModal" onclick="if(event.target===this) Planner.closePresetModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3>추천 코스 불러오기</h3>
+        <button class="modal-close" onclick="Planner.closePresetModal()">✕</button>
+      </div>
+      <div class="modal-body" id="presetListBody"></div>
+    </div>
+  </div>
+
+  <!-- 사진 크게 보기 라이트박스 -->
+  <div class="modal-backdrop" id="photoLightbox" onclick="App.closePhotoLightbox()">
+    <div class="lightbox-inner" onclick="event.stopPropagation()">
+      <img id="lightboxImg" src="" alt="대표메뉴 사진">
+      <div class="lightbox-bar">
+        <span id="lightboxCaption"></span>
+        <button class="modal-close" onclick="App.closePhotoLightbox()">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 (Google Maps + Google Sheets GAS DB 연동) -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) App.closeSettingsModal()">
+    <div class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3>Google 지도 · Sheets(GAS) 연동 설정</h3>
+        <button class="modal-close" onclick="App.closeSettingsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <strong style="display:block;font-size:14px;margin-bottom:6px;">🗺️ Google Maps API (한국어 지도 · 대표메뉴 사진 · 리뷰)</strong>
+          <p class="muted-text" id="gmapsKeyStatus" style="margin-bottom:8px;">연동 상태 확인 중...</p>
+          <div class="setting-row">
+            <input type="password" id="gmapsApiKeyInput" placeholder="직접 덮어쓸 Google Maps API Key (선택)">
+            <button class="btn primary sm" onclick="App.saveGmapsKey()">저장</button>
+            <button class="ghost-btn sm" onclick="App.clearGmapsKey()">기본값</button>
+          </div>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--line);">
+        <div>
+          <strong style="display:block;font-size:14px;margin-bottom:6px;">📊 Google Sheets DB (GAS Web App API 연동)</strong>
+          <p class="muted-text" id="gasSyncStatus" style="margin-bottom:8px;">연동 상태 확인 중...</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn primary sm" onclick="App.syncFromGoogleSheet(true)">🔄 시트에서 지금 새로고침</button>
+            <a class="ghost-btn sm" id="openSheetLink" href="https://docs.google.com/spreadsheets/d/1s_TxFMoFjjE2L6gyumFWs58Z3u_CtYG6e2t9ISaSKUc/edit" target="_blank" rel="noopener">Google Sheet 열기 ↗</a>
+          </div>
+          <details style="font-size:12px;color:var(--muted);">
+            <summary style="cursor:pointer;font-weight:600;margin-bottom:6px;">고급: 브라우저 직접 GAS URL / API Key 지정 (선택)</summary>
+            <div class="setting-row" style="margin-bottom:6px;">
+              <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <div class="setting-row">
+              <input type="password" id="gasKeyInput" placeholder="GAS API Key">
+              <button class="btn primary sm" onclick="App.saveGasSettings()">적용</button>
+              <button class="ghost-btn sm" onclick="App.clearGasSettings()">초기화</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastBox"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="data/osaka_data.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/planner.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
